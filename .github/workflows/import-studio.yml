@@ -1,0 +1,28 @@
+name: import-studio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download studio file
+        run: |
+          curl -fsSL 'https://temp.4d4f16c61d89ec64e760039c4ec50717.r2.cloudflarestorage.com/project_scope/ok_0Kd_5xeL2bks/pr_7rhEYNTvT3WX/files/3qda145luh8k.html?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=7685aa30fee07632b83ea58979a398d0%2F20261221%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261221T213624Z&X-Amz-Expires=3600&X-Amz-Signature=8223aa017dbf2d65f62917c2d733e7452cc73c24d59cc32d95cbe1524f279538&X-Amz-SignedHeaders=host&x-id=GetObject' -o index.html
+          test $(stat -c%s index.html) -eq 410632
+          grep -q "ASCII GPU Studio" index.html
+          grep -q "</html>" index.html
+      - name: Commit studio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet && echo "no changes" || git commit -m "feat: deploy ASCII GPU Studio"
+          git push
