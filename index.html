@@ -52,7 +52,10 @@ const PRESETS={
  "Candy Pop 3D":{mode:20,cell:6,contrast:1.5,density:.05,pulse:.5,glow:.9,push:.6,mouseR:160,palette:25,motion:2,d3:1,vivid:.85},
  "Neon Carnival":{mode:11,cell:5,contrast:1.7,density:.08,pulse:.6,glow:1,push:1,mouseR:150,palette:33,motion:16,d3:1,vivid:.95},
  "Prism Dream":{mode:17,cell:7,contrast:1.6,density:.06,pulse:.4,glow:.85,push:.8,mouseR:170,palette:28,motion:3,d3:1,vivid:.75},
- "Tropicana Beat":{mode:0,cell:5,contrast:1.45,density:.04,pulse:.55,glow:.8,push:.5,mouseR:150,palette:29,motion:10,d3:1,vivid:.9}
+ "Tropicana Beat":{mode:0,cell:5,contrast:1.45,density:.04,pulse:.55,glow:.8,push:.5,mouseR:150,palette:29,motion:10,d3:1,vivid:.9},
+ "Sugar Rush 3D":{mode:18,cell:5,contrast:1.6,density:.05,pulse:.6,glow:1,push:.7,mouseR:170,palette:34,motion:17,d3:1,vivid:1.2},
+ "Unicorn Pop":{mode:20,cell:6,contrast:1.55,density:.05,pulse:.5,glow:.95,push:.6,mouseR:170,palette:35,motion:2,d3:1,vivid:1.25},
+ "Disco Fever 3D":{mode:15,cell:6,contrast:1.7,density:.06,pulse:.7,glow:1,push:.9,mouseR:180,palette:41,motion:16,d3:1,vivid:1.15}
 };
 const PRESET_NAMES=Object.keys(PRESETS);
 const MODE_NAMES=["dots","dither","lines","rings","cross","hearts","stars","hexagons","diamonds","gold dust","pearls","neon tubes","marble","art deco","aurora","bokeh","mosaic tiles","crystal","sequins","ribbon","rainbow gems"];
@@ -92,7 +95,15 @@ const PAL=[
  {n:"Vapor Dream",c:[[.08,0,.20],[.75,.20,1],[1,.45,.85],[.45,.90,1]]},
  {n:"Strawberry Soda",c:[[.15,0,.05],[.90,.05,.25],[1,.45,.55],[1,.85,.75]]},
  {n:"Festival Lights",c:[[.10,0,.25],[.95,.10,.75],[1,.55,.05],[.15,.95,.85]]},
- {n:"Blueberry Blast",c:[[.02,0,.15],[.15,.25,1],[.55,.45,1],[.55,.95,1]]}
+ {n:"Blueberry Blast",c:[[.02,0,.15],[.15,.25,1],[.55,.45,1],[.55,.95,1]]} ,
+ {n:"Tutti Frutti",c:[[.12,0,.22],[1,.25,.55],[1,.65,.05],[.55,1,.45]]},
+ {n:"Unicorn Dream",c:[[.15,.02,.25],[.75,.25,1],[1,.5,.85],[.65,.95,1]]},
+ {n:"Mango Tango",c:[[.15,.02,0],[1,.35,.05],[1,.7,.05],[1,.95,.45]]},
+ {n:"Grape Soda",c:[[.08,0,.18],[.5,.1,.95],[.85,.35,1],[1,.75,.95]]},
+ {n:"Laser Lemon",c:[[.05,.08,0],[.45,.85,.05],[.85,1,.15],[1,1,.7]]},
+ {n:"Peach Fizz",c:[[.2,.05,.02],[1,.45,.25],[1,.65,.45],[1,.9,.75]]},
+ {n:"Fairy Floss",c:[[.12,.02,.18],[.9,.35,.85],[1,.6,.8],[.85,.95,1]]},
+ {n:"Disco Fever",c:[[.02,0,.12],[.1,.3,1],[1,.15,.65],[1,.9,.25]]}
 ];
 const LISTS={preset:PRESET_NAMES,mode:MODE_NAMES,palette:PAL.map(p=>p.n),motion:MOTION_NAMES};
 const CUR={preset:0,mode:0,palette:0,motion:0};
@@ -133,13 +144,15 @@ void main(){
   vec2 local=fract(q/cell)-.5;
   vec3 col=texture2D(tex,clamp(c,vec2(0.),res)/res).rgb;
   float l0=dot(col,vec3(.299,.587,.114));
-  col=mix(vec3(l0),col,1.+vivid*.85);
+  float cmx=max(col.r,max(col.g,col.b));float cmn=min(col.r,min(col.g,col.b));float csat=(cmx-cmn)/max(cmx,.001);
+  col=mix(vec3(l0),col,1.+.12+vivid*.95*(1.3-csat));
+  col*=vec3(1.04,1.01,1.05);
   col=pow(clamp(col,0.,1.5),vec3(.94));
   float l=dot(col,vec3(.299,.587,.114));
   if(invert>.5)l=1.-l;
   l=clamp((l-.5)*contrast+.5,0.,1.);
   if(d3>.5){
-    vec2 po=(mouse-cc)/max(res.x,res.y)*cell*2.4*(l-.5);
+    vec2 po=(mouse-cc)/max(res.x,res.y)*cell*3.6*(l-.5);
     vec3 pcol=texture2D(tex,clamp(c+po,vec2(0.),res)/res).rgb;
     col=mix(col,pcol,.8);
   }
@@ -187,13 +200,14 @@ void main(){
   if(d3>.5){
     float ex=dot(texture2D(tex,clamp(c+vec2(cell,0.),vec2(0.),res)/res).rgb,vec3(.299,.587,.114));
     float ey=dot(texture2D(tex,clamp(c+vec2(0.,cell),vec2(0.),res)/res).rgb,vec3(.299,.587,.114));
-    nn=normalize(nn+vec3((ex-l)*3.2,(ey-l)*3.2,0.));
+    nn=normalize(nn+vec3((ex-l)*4.8,(ey-l)*4.8,0.));
   }
   float dif=max(dot(nn,normalize(vec3(-.4,.6,.7))),0.);
-  float spec=pow(max(dot(nn,normalize(vec3(-.4,.6,1.7))),0.),40.);
+  float spec=pow(max(dot(nn,normalize(vec3(-.4,.6,1.7))),0.),24.);
   float fres=pow(1.-nn.z,2.);
-  outc=outc*mix(1.,.30+.85*dif,d3)+spec*d3*1.1*on+fres*d3*ink*.55;
+  outc=outc*mix(1.,.30+.85*dif,d3)+spec*d3*1.5*on+fres*d3*ink*.8;
   if(scan>0.)outc*=1.-scan*.35*step(.5,fract(p.y/3.));
+  float og=dot(outc,vec3(.299,.587,.114));outc=mix(vec3(og),outc,1.+.15+.25*vivid);outc=pow(clamp(outc,0.,1.6),vec3(.95));outc+=outc*outc*(.22+.30*vivid);
   gl_FragColor=vec4(outc,1.);
 }`;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
@@ -265,7 +279,7 @@ function syncSliders(){
 function applyPreset(i){
   CUR.preset=i;
   const p=PRESETS[PRESET_NAMES[i]];
-  S=Object.assign({mode:0,cell:6,contrast:2,density:.15,pulse:.3,glow:.5,push:0,mouseR:120,invert:0,scan:0,scroll:0,tintAmt:0,tint:[1,1,1],palette:0,motion:0,speedU:1,d3:0,vivid:.55},p);
+  S=Object.assign({mode:0,cell:6,contrast:2,density:.15,pulse:.3,glow:.5,push:0,mouseR:120,invert:0,scan:0,scroll:0,tintAmt:0,tint:[1,1,1],palette:0,motion:0,speedU:1,d3:0,vivid:.85},p);
   CUR.mode=S.mode;CUR.palette=S.palette;CUR.motion=S.motion;
   ["preset","mode","palette","motion"].forEach(show);
   syncSliders();
