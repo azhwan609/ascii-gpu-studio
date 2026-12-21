@@ -1,0 +1,24 @@
+name: upgrade-studio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply joyful 3D upgrade
+        run: python3 scripts/upgrade_studio.py
+      - name: Commit upgraded studio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet && echo "no changes" || git commit -m "feat: joyful vibrant palettes, new presets and deeper 3D"
+          git push
