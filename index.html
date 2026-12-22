@@ -36,7 +36,7 @@ canvas{touch-action:none;cursor:crosshair;box-shadow:0 0 90px rgba(255,190,90,.1
 <label><input type="checkbox" id="d3"> 3D</label>
 <button id="party">✦ Party</button>
 <button id="png">PNG</button>
-<button id="json">Copy JSON</button>
+<button id="json">&#11015; Download</button>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -294,9 +294,19 @@ $("invert").onchange=e=>S.invert=e.target.checked?1:0;
 $("d3").onchange=e=>S.d3=e.target.checked?1:0;
 $("png").onclick=()=>{const a=document.createElement("a");a.download="ascii-gpu.png";a.href=cv.toDataURL("image/png");a.click()};
 $("party").onclick=()=>{const i=PRESET_NAMES.indexOf("Candy Pop 3D");if(i>=0){applyPreset(i);msg("Party mode: Candy Pop 3D")}};
-$("json").onclick=async()=>{
-  const out=JSON.stringify({preset:PRESET_NAMES[CUR.preset],...S});
-  try{await navigator.clipboard.writeText(out);msg("Settings copied")}catch{msg(out)}
+$("json").onclick=()=>{
+  const btn=$("json");
+  const savePNG=()=>{const a=document.createElement("a");a.download="ascii-gpu.png";a.href=cv.toDataURL("image/png");a.click();msg("PNG saved")};
+  try{
+    if(!window.MediaRecorder||!cv.captureStream)throw new Error("no recorder");
+    let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";if(!MediaRecorder.isTypeSupported(mime))throw new Error("no webm");
+    const rec=new MediaRecorder(cv.captureStream(60),{mimeType:mime,videoBitsPerSecond:16000000});
+    const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    const old=btn.textContent;btn.disabled=true;let left=5;btn.textContent="● Recording "+left+"s";
+    const iv=setInterval(()=>{left--;if(left>0)btn.textContent="● Recording "+left+"s"},1000);
+    rec.onstop=()=>{clearInterval(iv);btn.disabled=false;btn.textContent=old;const blob=new Blob(chunks,{type:"video/webm"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ascii-gpu-studio.webm";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg("Animated video saved")};
+    rec.start(200);setTimeout(()=>{if(rec.state!=="inactive")rec.stop()},5000);
+  }catch(e){savePNG()}
 };
 
 // --- render loop ---
