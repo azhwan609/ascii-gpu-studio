@@ -26,6 +26,7 @@ canvas{touch-action:none;cursor:crosshair;box-shadow:0 0 90px rgba(255,190,90,.1
 <label class="cy">mode <button id="modePrev">‹</button><span id="modeLbl"></span><button id="modeNext">›</button></label>
 <label class="cy">palette <button id="palettePrev">‹</button><span id="paletteLbl"></span><button id="paletteNext">›</button></label>
 <label class="cy">motion <button id="motionPrev">‹</button><span id="motionLbl"></span><button id="motionNext">›</button></label>
+<label class="cy">3D FX <button id="d3fxPrev">‹</button><span id="d3fxLbl"></span><button id="d3fxNext">›</button></label>
 <label>cell <input id="cell" type="range" min="3" max="16" step="1"></label>
 <label>contrast <input id="contrast" type="range" min="0.5" max="3" step="0.05"></label>
 <label>vivid <input id="vivid" type="range" min="0" max="1.5" step="0.05"></label>
@@ -120,8 +121,9 @@ const PAL=[
  {n:"Rose Gold Pop",c:[[.16,.04,.06],[.9,.4,.35],[1,.65,.5],[1,.9,.8]]},
  {n:"Galaxy Candy",c:[[.03,0,.18],[.35,.1,1],[1,.25,.8],[.35,1,.9]]}
 ];
-const LISTS={preset:PRESET_NAMES,mode:MODE_NAMES,palette:PAL.map(p=>p.n),motion:MOTION_NAMES};
-const CUR={preset:0,mode:0,palette:0,motion:0};
+const D3_NAMES=["Relief","Glass Bubble","Chrome Metal","Neon Depth","Hologram","Crystal Gem","Liquid Metal","Voxel Pop","Anaglyph","Topo Relief","Plasma 3D"];
+const LISTS={preset:PRESET_NAMES,mode:MODE_NAMES,palette:PAL.map(p=>p.n),motion:MOTION_NAMES,d3fx:D3_NAMES};
+const CUR={preset:0,mode:0,palette:0,motion:0,d3fx:0};
 const LBL={};
 let S={},mouse=[-1e4,-1e4],srcEl=null,tex=null,t0=performance.now(),stream=null;
 
@@ -130,7 +132,7 @@ const VS="attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 const FS=`precision highp float;
 uniform sampler2D tex;
 uniform vec2 res,mouse;
-uniform float time,cell,contrast,density,pulse,glow,push,mouseR,invert,scan,scroll,mode,tintAmt,motion,speedU,d3,palAmt,vivid;
+uniform float time,cell,contrast,density,pulse,glow,push,mouseR,invert,scan,scroll,mode,tintAmt,motion,speedU,d3,palAmt,vivid,d3fx;
 uniform vec3 tint,pc0,pc1,pc2,pc3;
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=hash(i),b=hash(i+vec2(1.,0.)),c=hash(i+vec2(0.,1.)),d=hash(i+vec2(1.,1.));return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
@@ -228,15 +230,26 @@ void main(){
   outc+=field*glow*vec3(.2,.7,1.)*.35;
   outc+=ink*on*pow(l,2.4)*(.25+vivid*.5);
   vec2 nq=local*2.;vec3 nn=vec3(nq,sqrt(max(0.,1.-dot(nq,nq))));
+  vec3 nnH=nn;
   if(d3>.5){
     float ex=dot(texture2D(tex,clamp(c+vec2(cell,0.),vec2(0.),res)/res).rgb,vec3(.299,.587,.114));
     float ey=dot(texture2D(tex,clamp(c+vec2(0.,cell),vec2(0.),res)/res).rgb,vec3(.299,.587,.114));
-    nn=normalize(nn+vec3((ex-l)*4.8,(ey-l)*4.8,0.));
+    nnH=normalize(nn+vec3((ex-l)*4.8,(ey-l)*4.8,0.));
   }
-  float dif=max(dot(nn,normalize(vec3(-.4,.6,.7))),0.);
-  float spec=pow(max(dot(nn,normalize(vec3(-.4,.6,1.7))),0.),24.);
-  float fres=pow(1.-nn.z,2.);
-  outc=outc*mix(1.,.30+.85*dif,d3)+spec*d3*1.5*on+fres*d3*ink*.8;
+  float dif=max(dot(nnH,normalize(vec3(-.4,.6,.7))),0.);
+  float spec=pow(max(dot(nnH,normalize(vec3(-.4,.6,1.7))),0.),24.);
+  float fres=pow(1.-nnH.z,2.);
+  if(d3>.5&&d3fx<.5){outc=outc*(.30+.85*dif)+spec*1.5*on+fres*ink*.8;}
+  else if(d3>.5&&d3fx<1.5){float gd=max(dot(nn,normalize(vec3(-.4,.6,.7))),0.);float gs=pow(max(dot(nn,normalize(vec3(-.4,.6,1.7))),0.),60.);outc=outc*(.45+.75*gd)+gs*1.8*on+pow(1.-nn.z,3.)*vec3(.6,.85,1.)*.9*on;}
+  else if(d3>.5&&d3fx<2.5){vec3 env=hsv2rgb(vec3(fract(.55+nnH.x*.25+nnH.y*.15),.65,.9));outc=mix(outc,env*(.35+.9*dif),.55*on)+spec*1.6*on;}
+  else if(d3>.5&&d3fx<3.5){outc=outc*(.35+.8*dif)+ink*pow(l,3.)*1.2*on+fres*vec3(.2,.9,1.)*1.1*on;}
+  else if(d3>.5&&d3fx<4.5){float hl=.75+.25*sin(p.y*1.5-tt*6.);outc=(outc*(.4+.7*dif)+fres*vec3(.3,.9,1.)*1.2*on)*hl+vec3(.05,.25,.3)*on;}
+  else if(d3>.5&&d3fx<5.5){vec3 fn=normalize(vec3(floor(nnH.xy*3.)/3.,nnH.z));float fd=max(dot(fn,normalize(vec3(-.4,.6,.7))),0.);float fs2=pow(max(dot(fn,normalize(vec3(-.4,.6,1.7))),0.),90.);outc=outc*(.3+1.0*fd)+fs2*2.2*on+fres*ink*.7;}
+  else if(d3>.5&&d3fx<6.5){vec3 ln=normalize(nnH+vec3(vnoise(id*2.+tt*.8)-.5,vnoise(id*2.+31.7-tt*.7)-.5,0.)*1.4);float ld=max(dot(ln,normalize(vec3(-.4,.6,.7))),0.);float ls=pow(max(dot(ln,normalize(vec3(-.4,.6,1.7))),0.),30.);outc=outc*(.3+.95*ld)+ls*1.7*on;}
+  else if(d3>.5&&d3fx<7.5){float lq=floor(l*6.)/6.;outc=ink*on*(.35+lq*1.1)+spec*on;}
+  else if(d3>.5&&d3fx<8.5){vec3 ca=pal(clamp(l+.07,0.,1.));vec3 cb=pal(clamp(l-.07,0.,1.));outc=vec3(ca.r,outc.g,cb.b)*(.4+.8*dif)+spec*on;}
+  else if(d3>.5&&d3fx<9.5){float topo=smoothstep(.0,.08,abs(fract(l*7.)-.5));outc=outc*(.25+.9*dif)*(.55+.45*topo)+spec*1.2*on;}
+  else if(d3>.5){vec3 pb=hsv2rgb(vec3(fract(l*.7+nnH.x*.25+tt*.04),.85,1.));outc=mix(outc,pb,.5*on)*(.35+.85*dif)+spec*1.4*on+fres*pb*.6;}
   if(scan>0.)outc*=1.-scan*.35*step(.5,fract(p.y/3.));
   float og=dot(outc,vec3(.299,.587,.114));outc=mix(vec3(og),outc,1.+.15+.25*vivid);outc=pow(clamp(outc,0.,1.6),vec3(.95));outc+=outc*outc*(.22+.30*vivid);
   gl_FragColor=vec4(outc,1.);
@@ -249,7 +262,7 @@ gl.useProgram(prog);
 const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
 const loc=gl.getAttribLocation(prog,"a");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-const U={};["tex","res","mouse","time","cell","contrast","density","pulse","glow","push","mouseR","invert","scan","scroll","mode","tintAmt","motion","speedU","d3","palAmt","vivid","tint","pc0","pc1","pc2","pc3"].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+const U={};["tex","res","mouse","time","cell","contrast","density","pulse","glow","push","mouseR","invert","scan","scroll","mode","tintAmt","motion","speedU","d3","d3fx","palAmt","vivid","tint","pc0","pc1","pc2","pc3"].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
 tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -298,11 +311,12 @@ function cyc(key,d){
   if(key==="preset")applyPreset(CUR.preset);
   else{S[key]=CUR[key];show(key)}
 }
-["preset","mode","palette","motion"].forEach(k=>{
+["preset","mode","palette","motion","d3fx"].forEach(k=>{
   LBL[k]=$(k+"Lbl");
   $(k+"Prev").onclick=()=>cyc(k,-1);
   $(k+"Next").onclick=()=>cyc(k,1);
 });
+show("d3fx");
 function syncSliders(){
   $("cell").value=S.cell;$("contrast").value=S.contrast;$("push").value=S.push;
   $("amp").value=S.pulse;$("speed").value=S.speedU;$("vivid").value=S.vivid;$("invert").checked=!!S.invert;$("d3").checked=!!S.d3;
@@ -349,7 +363,7 @@ function frame(now){
     gl.uniform3f(U.pc2,P[2][0],P[2][1],P[2][2]);gl.uniform3f(U.pc3,P[3][0],P[3][1],P[3][2]);
     gl.uniform2f(U.mouse,mouse[0],mouse[1]);
     gl.uniform3f(U.tint,S.tint[0],S.tint[1],S.tint[2]);
-    const V={time:(now-t0)/1000,mode:S.mode,cell:S.cell,contrast:S.contrast,density:S.density,pulse:S.pulse,glow:S.glow,push:S.push,mouseR:S.mouseR,invert:S.invert,scan:S.scan,scroll:S.scroll,tintAmt:S.tintAmt,motion:S.motion,speedU:S.speedU,d3:S.d3,vivid:S.vivid,palAmt:S.palette?0.85:0};
+    const V={time:(now-t0)/1000,mode:S.mode,cell:S.cell,contrast:S.contrast,density:S.density,pulse:S.pulse,glow:S.glow,push:S.push,mouseR:S.mouseR,invert:S.invert,scan:S.scan,scroll:S.scroll,tintAmt:S.tintAmt,motion:S.motion,speedU:S.speedU,d3:(S.d3||CUR.d3fx>0)?1:0,d3fx:CUR.d3fx,vivid:S.vivid,palAmt:S.palette?0.85:0};
     for(const k in V)gl.uniform1f(U[k],V[k]);
     gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
